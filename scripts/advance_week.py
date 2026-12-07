@@ -21,27 +21,31 @@ def main():
         print("ERROR: Could not find 'let currentWeekIdx = ...' in Full_Screen_Presentation.html", file=sys.stderr)
         sys.exit(1)
 
-    cur_idx = int(m.group(2))
-    cur_week = cur_idx + 1
+    # 解析 CURRICULUM 陣列以動態取得總週數與實際 week_num / title
+    curriculum = []
+    cm = re.search(r"const\s+CURRICULUM\s*=\s*(\[.*?\]);\s*\n", content, re.S)
+    if cm:
+        try:
+            curriculum = json.loads(cm.group(1))
+        except Exception:
+            pass
 
-    if cur_idx >= 17:
+    max_idx = (len(curriculum) - 1) if curriculum else 17
+    cur_idx = int(m.group(2))
+    cur_week = curriculum[cur_idx].get("week_num", cur_idx + 1) if (curriculum and cur_idx < len(curriculum)) else (cur_idx + 1)
+
+    if cur_idx >= max_idx:
         print(f"Already at final week (Week {cur_week}, index {cur_idx}). No update needed.")
         set_output("changed", "false")
         return
 
     next_idx = cur_idx + 1
-    next_week = next_idx + 1
-
-    # 取得下一週標題（供 commit message 使用）
-    next_title = f"第 {next_week:02d} 週"
-    cm = re.search(r"const\s+CURRICULUM\s*=\s*(\[.*?\]);\s*\n", content, re.S)
-    if cm:
-        try:
-            curriculum = json.loads(cm.group(1))
-            if next_idx < len(curriculum):
-                next_title = curriculum[next_idx].get("title", next_title)
-        except Exception:
-            pass
+    if curriculum and next_idx < len(curriculum):
+        next_week = curriculum[next_idx].get("week_num", next_idx + 1)
+        next_title = curriculum[next_idx].get("title", f"第 {next_week:02d} 週")
+    else:
+        next_week = next_idx + 1
+        next_title = f"第 {next_week:02d} 週"
 
     replacement = f"let currentWeekIdx = {next_idx}; // 預設導向當前教學進度：第{next_week:02d}週"
     new_content = content[:m.start()] + replacement + content[m.end():]
